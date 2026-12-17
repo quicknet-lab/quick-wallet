@@ -606,6 +606,10 @@ app.innerHTML = `
         with the 1.9" LCD screen. Any other board, the T-Display-S3 AMOLED, Pro,
         Long and Touch among them, is locked by the install all the same but
         never starts the wallet, and cannot be reinstalled afterwards.</p>
+        <label id="flash-modal-lock-row" class="switch-row" for="flash-modal-lock-ok">
+          <span class="menu-text"><b>I understand this board will be locked for good</b><small>It can never be flashed with any other firmware again or used for anything but Quick Wallet. This cannot be undone.</small></span>
+          <input id="flash-modal-lock-ok" class="switch" type="checkbox" />
+        </label>
         <label class="switch-row" for="flash-modal-board-ok">
           <span class="menu-text"><b>This is a LilyGO T-Display-S3</b><small>The plain one with the 1.9" LCD — not AMOLED, Pro, Long or Touch.</small></span>
           <input id="flash-modal-board-ok" class="switch" type="checkbox" />
@@ -681,6 +685,8 @@ const flashModalChip = document.querySelector<HTMLElement>('#flash-modal-chip')!
 const flashModalDevNote = document.querySelector<HTMLElement>('#flash-modal-dev-note')!;
 const flashModalSecureNote = document.querySelector<HTMLElement>('#flash-modal-secure-note')!;
 const flashModalSize = document.querySelector<HTMLElement>('#flash-modal-size')!;
+const flashModalLockRow = document.querySelector<HTMLElement>('#flash-modal-lock-row')!;
+const flashModalLockOk = document.querySelector<HTMLInputElement>('#flash-modal-lock-ok')!;
 const flashModalBoardOk = document.querySelector<HTMLInputElement>('#flash-modal-board-ok')!;
 const flashModalConfirmBtn = document.querySelector<HTMLButtonElement>('#flash-modal-confirm')!;
 const flashModalCancelBtn = document.querySelector<HTMLButtonElement>('#flash-modal-cancel')!;
@@ -3227,6 +3233,8 @@ flashBtn.addEventListener('click', async () => {
     flashModalDevNote.hidden = release.flash.secure;
     flashModalSecureNote.hidden = !release.flash.secure;
     flashModalSize.textContent = humanSize(images.reduce((sum, image) => sum + image.byteLength, 0));
+    flashModalLockRow.hidden = !release.flash.secure;
+    flashModalLockOk.checked = false;
     flashModalBoardOk.checked = false;
     flashModalConfirmBtn.disabled = true;
     statusEl.hidden = true;
@@ -3241,13 +3249,21 @@ flashBtn.addEventListener('click', async () => {
 // The installer can only tell the chip apart, and every LilyGO look-alike
 // carries the same ESP32-S3R8 with the same memory: whether it's the right
 // board is the owner's word alone.
-flashModalBoardOk.addEventListener('change', () => {
-  flashModalConfirmBtn.disabled = !flashModalBoardOk.checked;
-});
+// A secure install locks the board for good, so that gets its own
+// confirmation, apart from the board check.
+function flashModalConfirmed(): boolean {
+  return flashModalBoardOk.checked && (flashModalLockRow.hidden === true || flashModalLockOk.checked);
+}
+
+for (const input of [flashModalLockOk, flashModalBoardOk]) {
+  input.addEventListener('change', () => {
+    flashModalConfirmBtn.disabled = !flashModalConfirmed();
+  });
+}
 
 flashModalConfirmBtn.addEventListener('click', () => {
   const job = pendingFlash;
-  if (!job || !flashModalBoardOk.checked) return;
+  if (!job || !flashModalConfirmed()) return;
   closeFlashModal();
   // Started, not awaited, straight out of the click handler: the browser's
   // USB port picker only opens while this click still counts as a gesture.
